@@ -51,16 +51,16 @@
 
 | # | Kérdés | Elvárt top forrás | Típus |
 |---|--------|-------------------|-------|
-| 1 | Ki a Gyuri? | USER.md | Személyes |
+| 1 | Who am I? | USER.md | Personal |
 | 2 | Mi a ChromaDB URL? | WARM_MEMORY.md | Tech konfig |
 | 3 | Milyen projektek vannak? | MEMORY.md, GOALS.md | Projekt |
 | 4 | Mi volt tegnap? | memory/YYYY-MM-DD.md | Időbeli |
 | 5 | Tűzvédelmi tervező | USER.md | Szakmai |
 | 6 | Morning brief cron | MEMORY.md, HEARTBEAT.md | Rendszer |
-| 7 | SafetyDesk RAG | MEMORY.md | Projekt-specifikus |
+| 7 | Project RAG | MEMORY.md | Projekt-specifikus |
 | 8 | Email szabályok | SOUL.md, MEMORY.md | Szabály |
 | 9 | Cohere reranker | WARM_MEMORY.md | Tech |
-| 10 | Gyerekek neve | USER.md | Személyes |
+| 10 | Gyerekek neve | USER.md | Personal |
 
 ## Baseline Eredmények
 

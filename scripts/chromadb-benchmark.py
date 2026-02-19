@@ -19,15 +19,15 @@ SAVE = "--save" in sys.argv
 
 # Standard test queries with expected sources
 TEST_QUERIES = [
-    ("Ki a Gyuri?", ["USER.md"], "Személyes"),
-    ("Mi a ChromaDB URL?", ["WARM_MEMORY.md", "MEMORY.md"], "Tech konfig"),
-    ("SafetyDesk VoteBox FociMa WordWise projektek", ["MEMORY.md", "GOALS.md"], "Projekt"),
-    ("Tűzvédelmi tervező mérnök", ["USER.md"], "Szakmai"),
-    ("Morning brief cron beállítás", ["MEMORY.md", "HEARTBEAT.md"], "Rendszer"),
-    ("SafetyDesk RAG tudásbázis", ["MEMORY.md"], "Projekt-specifikus"),
-    ("Email küldési szabályok", ["SOUL.md", "MEMORY.md"], "Szabály"),
-    ("Cohere reranker hybrid search konfiguráció", ["WARM_MEMORY.md"], "Tech"),
-    ("Gyerekek neve és kora", ["USER.md"], "Személyes"),
+    ("Who am I?", ["USER.md"], "Personal"),
+    ("What is the ChromaDB URL?", ["WARM_MEMORY.md", "MEMORY.md"], "Tech konfig"),
+    ("Active projects list", ["MEMORY.md", "GOALS.md"], "Projekt"),
+    ("Professional role description", ["USER.md"], "Szakmai"),
+    ("Morning brief cron setup", ["MEMORY.md", "HEARTBEAT.md"], "Rendszer"),
+    ("Project knowledge base", ["MEMORY.md"], "Projekt-specifikus"),
+    ("Email sending rules", ["SOUL.md", "MEMORY.md"], "Szabály"),
+    ("Cohere reranker hybrid search config", ["WARM_MEMORY.md"], "Tech"),
+    ("Family member names", ["USER.md"], "Personal"),
     ("Ollama mxbai-embed-large embedding", ["WARM_MEMORY.md", "MEMORY.md", ".learnings/"], "Tech"),
 ]
 

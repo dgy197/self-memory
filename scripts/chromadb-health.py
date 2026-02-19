@@ -71,7 +71,7 @@ if QUICK_MODE:
     
     # 4. Search returns results
     if not failures:
-        data, ms = query("Ki a Gyuri?", 3)
+        data, ms = query("Who am I?", 3)
         if not data or not data.get("ids") or not data["ids"][0]:
             failures.append("Keresés nem ad eredményt")
         elif ms > 2000:
@@ -179,7 +179,7 @@ if missing:
 # 4. Query quality tests (known good queries)
 print(f"\n6️⃣  Query Quality Tests:")
 test_queries = [
-    ("Ki a Gyuri?", ["USER.md", "IDENTITY.md", "MEMORY.md"], "User/identity info"),
+    ("Who am I?", ["USER.md", "IDENTITY.md", "MEMORY.md"], "User/identity info"),
     ("ChromaDB beállítás", ["memory/", "MEMORY.md", "AGENTS.md", ".learnings/"], "Tech config"),
     ("tűzvédelmi tervező", ["USER.md", "MEMORY.md", "GOALS.md"], "Professional info"),
     ("invoice scanner", ["memory/2026-02", "memory/hot/"], "Recent activity"),

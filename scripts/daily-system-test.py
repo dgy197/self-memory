@@ -243,7 +243,7 @@ if __name__ == "__main__":
     test("7. Reindex frissesség",       t_reindex_freshness,  fix_reindex_freshness)
     test("8. Cohere API",              t_cohere,             fix_cohere)
     test("9. OpenClaw Gateway",         t_gateway,            None)  # No auto-fix: too risky
-    test("10. Fireeng RAG API",         t_rag_api,            None)  # No auto-fix: separate service
+    test("10. External RAG API",         t_rag_api,            None)  # No auto-fix: separate service
     test("11. Cron job-ok",            t_cron_jobs,          None)
     test("12. Disk space",             t_disk_space,         fix_disk_space)
 

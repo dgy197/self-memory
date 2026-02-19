@@ -122,7 +122,7 @@ A Self-Memory egy hibrid keresőrendszer az OpenClaw AI agent hosszú távú mem
 1. ChromaDB szerver elérhető (`/api/v2/heartbeat`)
 2. Ollama embedding válaszol
 3. Collection-ben vannak dokumentumok (>10)
-4. Keresés eredményt ad ("Ki a Gyuri?")
+4. Keresés eredményt ad ("Who am I?")
 5. Utolsó reindex < 48 órája
 
 **Output**: OK/FAIL + JSON riport (`tmp/chromadb-quick-health.json`)  
@@ -273,8 +273,8 @@ Vector Search          BM25 Search
 |-----------|---------|--------|
 | `CHROMA_URL` | `http://localhost:8100` | ChromaDB REST API endpoint |
 | `OLLAMA_URL` | `http://localhost:11434` | Ollama API endpoint |
-| `COLLECTION_ID` | `c09d75f7-...` | ChromaDB collection UUID |
-| `WORKSPACE` | `/Users/openclaw/.openclaw/workspace` | Workspace gyökér |
+| `COLLECTION_ID` | `(your-uuid)` | ChromaDB collection UUID |
+| `WORKSPACE` | `/path/to/your/workspace` | Workspace gyökér |
 | `VECTOR_WEIGHT` | `0.7` | Vektor score súly fusion-ben |
 | `BM25_WEIGHT` | `0.3` | BM25 score súly fusion-ben |
 | `TOP_CANDIDATES` | `20` | Jelöltek száma keresés típusonként fusion előtt |
@@ -325,7 +325,7 @@ Vector Search          BM25 Search
 - Stale source detection (régen nem frissült fájlok jelzése)
 
 ### v1.4 — Multi-collection Support
-- Projekt-specifikus collection-ök (pl. FireEng, VoteBox)
+- Projekt-specifikus collection-ök (pl. ProjectA, ProjectB)
 - Collection routing kereséskor
 - Cross-collection keresés
 
