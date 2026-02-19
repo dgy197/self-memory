@@ -1,171 +1,171 @@
-# 🧠 Self-Memory — Advanced AI Agent Memory System
+# Self-Memory
 
-> Hybrid retrieval memory layer for AI agents. 30% → 100% search accuracy in one morning.
+Hybrid retrieval memory system for AI agents. Uses ChromaDB vector search + BM25 keyword search + optional Cohere reranking over markdown-based memory files.
 
-## What is this?
+Built for [OpenClaw](https://github.com/openclaw/openclaw) but the scripts work standalone with any ChromaDB + Ollama setup.
 
-A complete memory management system for OpenClaw (or any AI agent) that combines **vector search**, **BM25 keyword search**, **Cohere reranking**, and **incremental indexing** — all self-hosted with ChromaDB + Ollama.
+## Why
 
-### The Problem
+AI agents lose context between sessions. Vector search alone gives poor results for exact matches (error codes, config values, names). This system layers BM25 keyword search on top of vector search, fuses the scores, and optionally reranks with Cohere for better retrieval quality.
 
-Default vector search returns ~30% relevant results for real-world queries. Agents "forget" things, mix up contexts, and can't find their own memories reliably.
+## How it works
 
-### The Solution
+### Indexing (`chromadb-reindex.py`)
 
-A 4-layer search pipeline that achieves **100% Precision@3** on standardized test queries:
+1. Collects markdown files from configured paths (memory/, agents/, core files like USER.md, SOUL.md)
+2. Computes SHA256 hash per file — only re-indexes changed files (incremental sync)
+3. Chunks text with overlap (1200 chars max, 150 char overlap — tuned for mxbai-embed-large's 512 token limit)
+4. Checks embedding cache (SHA256 of chunk text → cached vector) — skips Ollama call if cached
+5. Upserts to ChromaDB with metadata: `source` (file path), `priority` (core/system/memory/agent/learning)
+6. Exports BM25 corpus as pickle file for keyword search
 
-```
-Query → [BM25 keyword search] ──┐
-                                 ├─ Weighted Fusion (70/30) → Cohere Rerank → Results
-Query → [ChromaDB vector search]┘
-```
-
-## 📊 Benchmark Results
-
-| Stage | Precision@3 | MRR | Grade |
-|-------|-------------|-----|-------|
-| Vector-only (baseline) | 30% | 0.167 | D |
-| + Hybrid (BM25+Vector) | 40% | 0.283 | D |
-| + Priority boosting | 60% | 0.417 | C |
-| + Cohere reranking | 80% | 0.750 | B |
-| + Content optimization | **100%** | **0.950** | **A** 🏆 |
-
-## 🏗️ Architecture
-
-### Components
-
-1. **ChromaDB** — Vector storage + cosine similarity search (local, Docker)
-2. **Ollama** — Local embeddings via `mxbai-embed-large` (1024d, multilingual)
-3. **BM25 Keyword Search** — `rank_bm25` library for exact text matching
-4. **Weighted Score Fusion** — 70% vector + 30% BM25 combined scoring
-5. **Priority Boosting** — Core files (+0.15) ranked above agent configs (+0.00)
-6. **Cohere Reranking** — `rerank-v3.5` for final relevance scoring (optional)
-7. **Embedding Cache** — SHA256-based, skip redundant Ollama calls
-8. **Incremental Sync** — File hash tracking, only re-index what changed
-
-### Memory Tiers
+### Searching (`chromadb-hybrid-search.py`)
 
 ```
-🔥 HOT  — Active tasks, session state (load every session)
-🌡️ WARM — Stable preferences, tool config (load every session)
-❄️ COLD — Archive, distilled lessons (main session only)
-📝 Daily — Raw logs: memory/YYYY-MM-DD.md
+Query → Ollama embedding → ChromaDB cosine search (top 20)
+Query → BM25 tokenize → BM25Okapi score (top 20)
+                    ↓
+        Weighted fusion: 0.7 * vector_score + 0.3 * bm25_score
+        + priority boost (core: +0.15, system: +0.10, memory: +0.05)
+                    ↓
+        Cohere rerank-v3.5 (optional, top 20 → top 5)
+                    ↓
+        Results with source, score, preview
 ```
 
-## 🚀 Quick Start
+### Health monitoring (`chromadb-health.py`)
 
-### Prerequisites
+- `--quick`: 5 checks in ~2 seconds (server up, embedding works, has docs, search returns results, reindex fresh). Exit code 1 on failure.
+- Full mode: source coverage, query quality tests, latency benchmark, hybrid search test, grade A-D.
+
+### Benchmarking (`chromadb-benchmark.py`)
+
+Runs 10 standardized queries with known expected sources. Measures Precision@3, MRR, latency. Modes: `--hybrid`, `--rerank`, `--save`.
+
+### Self-test (`daily-system-test.py`)
+
+12-point system health check. With `--auto-fix`:
+- ChromaDB down → `docker restart chromadb`
+- Embedding model missing → `ollama pull mxbai-embed-large`
+- Stale index (>48h) → incremental reindex
+- Missing BM25 corpus or cache → reindex
+- Disk bloat → clean tmp/ files >7 days
+
+Won't auto-fix: gateway restart, config changes, external service outages.
+
+## Priority system
+
+Files are assigned priority levels that boost their fusion score:
+
+| Priority | Boost | Files |
+|----------|-------|-------|
+| core | +0.15 | MEMORY.md, USER.md, SOUL.md, GOALS.md, HOT_MEMORY.md, WARM_MEMORY.md |
+| system | +0.10 | AGENTS.md, HEARTBEAT.md, TOOLS.md |
+| memory | +0.05 | memory/*.md (daily logs) |
+| learning | +0.02 | .learnings/*.md |
+| agent | +0.00 | agents/*.md |
+
+This prevents agent role files (which are many and similar) from drowning out core knowledge files.
+
+## Memory tiers
+
+The system expects a tiered memory structure:
+
+- **HOT** (`memory/hot/HOT_MEMORY.md`) — active tasks, today's state. Load every session. Prune aggressively.
+- **WARM** (`memory/warm/WARM_MEMORY.md`) — stable preferences, tool config, key people. Load every session.
+- **COLD** (`MEMORY.md`) — archive, distilled lessons. Load in main session only.
+- **Daily** (`memory/YYYY-MM-DD.md`) — raw daily logs.
+
+All tiers are indexed into a single ChromaDB collection. The `source` metadata identifies origin.
+
+## Requirements
+
+- Python 3.13+ (3.14 has known ChromaDB incompatibilities)
+- ChromaDB running locally: `docker run -d --name chromadb -p 8100:8000 chromadb/chroma:latest`
+- Ollama with mxbai-embed-large: `ollama pull mxbai-embed-large`
+- `pip install rank-bm25` (required)
+- `pip install cohere` (optional — system degrades gracefully without it)
+- `COHERE_API_KEY` env var (optional)
+
+## Usage
 
 ```bash
-# ChromaDB
-docker run -d --name chromadb -p 8100:8000 chromadb/chroma:latest
-
-# Ollama + embedding model
-brew install ollama
-ollama pull mxbai-embed-large
-
-# Python deps
-pip install rank-bm25 cohere
-```
-
-### Usage
-
-```bash
-# Index all memory files (incremental — only changed files)
+# Index memory files (incremental — only changed files)
 python3 scripts/chromadb-reindex.py
 
-# Full reindex (rebuild everything)
+# Full reindex
 python3 scripts/chromadb-reindex.py --force
 
-# Search with hybrid retrieval
-python3 scripts/chromadb-hybrid-search.py "search query"
+# Search
+python3 scripts/chromadb-hybrid-search.py "query text"
 python3 scripts/chromadb-hybrid-search.py "query" --top 10 --no-rerank
 
-# Quick health check (~2 seconds)
+# Health check
 python3 scripts/chromadb-health.py --quick
-
-# Full health report
 python3 scripts/chromadb-health.py
 
-# Benchmark (measure search quality)
+# Benchmark
 python3 scripts/chromadb-benchmark.py --hybrid --rerank --save
 
-# Daily system self-test with auto-fix
+# Self-test with auto-fix
 python3 scripts/daily-system-test.py --auto-fix
 ```
 
-## 📁 File Structure
+## Configuration
 
-```
-self-memory/
-├── SKILL.md                    # OpenClaw skill definition
-├── README.md                   # This file
-├── scripts/
-│   ├── chromadb-reindex.py     # Incremental sync + embedding cache + priority
-│   ├── chromadb-hybrid-search.py  # BM25 + vector + Cohere rerank
-│   ├── chromadb-health.py      # Quick smoke test + full report
-│   ├── chromadb-benchmark.py   # P@3, MRR, latency measurement
-│   └── daily-system-test.py    # 12-point self-test with auto-fix
-└── references/
-    ├── SPEC.md                 # Full architecture specification
-    ├── BENCHMARK.md            # Measurement framework + results
-    └── memory-tiers.md         # HOT/WARM/COLD tier documentation
-```
+All scripts share constants at the top of each file:
 
-## ⚙️ Configuration
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `CHROMA_URL` | `http://localhost:8100` | ChromaDB endpoint |
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `CHROMA_URL` | `http://localhost:8100` | ChromaDB REST endpoint |
 | `OLLAMA_URL` | `http://localhost:11434` | Ollama endpoint |
-| `VECTOR_WEIGHT` | `0.7` | Vector score weight in fusion |
-| `BM25_WEIGHT` | `0.3` | BM25 score weight in fusion |
-| `TOP_CANDIDATES` | `20` | Candidates per search before fusion |
-| `FINAL_RESULTS` | `5` | Results after reranking |
-| `MAX_CHUNK_SIZE` | `1200` | Chars per chunk (mxbai 512 token limit) |
+| `COLLECTION_ID` | (your UUID) | Create via ChromaDB API |
+| `VECTOR_WEIGHT` | `0.7` | Vector score weight |
+| `BM25_WEIGHT` | `0.3` | BM25 score weight |
+| `TOP_CANDIDATES` | `20` | Per-search candidates before fusion |
+| `FINAL_RESULTS` | `5` | After reranking |
+| `MAX_CHUNK_SIZE` | `1200` | mxbai 512 token ≈ 1200 chars |
 
-## 🔧 Auto-Fix Capabilities
+## Benchmark results (our setup)
 
-The daily system test can automatically fix common issues:
+Measured on 10 queries against ~50 markdown files (150 chunks):
 
-| Issue | Auto-Fix |
-|-------|----------|
-| ChromaDB down | `docker restart chromadb` |
-| Embedding model missing | `ollama pull mxbai-embed-large` |
-| Stale index (>48h) | Incremental reindex |
-| Missing BM25 corpus | Reindex |
-| Missing embedding cache | Full reindex |
-| Disk bloat (tmp/) | Clean files >7 days |
+| Mode | Precision@3 | MRR | Latency |
+|------|-------------|-----|---------|
+| Vector-only | 40% | 0.233 | 15ms |
+| Hybrid (BM25+vector) | 60% | 0.417 | 120ms |
+| Hybrid + Cohere rerank | 100% | 0.950 | 730ms |
 
-## 🧪 Methodology
+Your mileage will vary depending on content, language, and query patterns. The benchmark script lets you measure your own setup.
 
-Every improvement follows the **measure → improve → measure** cycle:
+## Known limitations
 
-1. **Baseline measurement** — Run benchmark, record numbers
-2. **Implement change** — One variable at a time
-3. **Re-measure** — Same tests, compare results
-4. **Accept or reject** — No improvement = rollback
+- BM25 corpus loads entirely into memory (fine for <10k chunks, may slow down beyond that)
+- Embedding cache is a flat JSON file (grows with chunk count)
+- Scripts use `subprocess.run(curl)` for HTTP — could be faster with native Python HTTP
+- Single ChromaDB collection — no per-project isolation
+- Simple `\w+` tokenization — no stemming, synonyms, or language-specific handling
+- Chunk boundaries are line-based, not section-aware
 
-See `references/BENCHMARK.md` for the full evaluation framework.
+## File structure
 
-## 📋 Requirements
+```
+scripts/
+├── chromadb-reindex.py          # Indexing with cache + incremental sync
+├── chromadb-hybrid-search.py    # BM25 + vector + rerank search
+├── chromadb-health.py           # Quick smoke test + full report
+├── chromadb-benchmark.py        # Precision, MRR, latency measurement
+└── daily-system-test.py         # 12-point self-test with auto-fix
 
-- Python 3.13+ (⚠️ Python 3.14 may have ChromaDB incompatibilities)
-- ChromaDB (Docker)
-- Ollama with `mxbai-embed-large`
-- `rank-bm25` (pip)
-- `cohere` (pip, optional — graceful fallback without it)
-
-## 🎯 Designed For
-
-- **OpenClaw** AI agents with markdown-based memory
-- Any agent system that needs reliable long-term retrieval
-- Self-hosted, privacy-first setups (only Cohere reranking is external, and it's optional)
+tmp/ (generated at runtime)
+├── embedding-cache.json         # SHA256 → embedding vector
+├── chromadb-sync-state.json     # File path → content hash
+├── bm25-corpus.pkl              # BM25 corpus (ids, docs, sources)
+├── chromadb-reindex-stats.json  # Last reindex stats
+├── chromadb-quick-health.json   # Last quick health result
+└── benchmark-*.json             # Benchmark results
+```
 
 ## License
 
 MIT
-
----
-
-Built with 🧠 by Brainy + Gyuri — measured, not guessed.
